@@ -1,0 +1,96 @@
+name: Build Android Fix APK
+
+on:
+  push:
+    branches:
+      - fix/cloudstream-popular-latest-filters
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.50.4"
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+
+      - name: Cache Rust
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Setup Android & Signing Key
+        run: |
+          if [ ! -d "$HOME/cmake/cmake-3.18.1-Linux-x86_64" ]; then
+            mkdir -p "$HOME/cmake"
+            cd "$HOME/cmake"
+            wget -q https://github.com/Kitware/CMake/releases/download/v3.18.1/cmake-3.18.1-Linux-x86_64.tar.gz
+            tar -xzf cmake-3.18.1-Linux-x86_64.tar.gz
+          fi
+          cd "$GITHUB_WORKSPACE"
+          echo "cmake.dir=$HOME/cmake/cmake-3.18.1-Linux-x86_64" >> android/local.properties
+          mkdir -p android/app
+          keytool -genkeypair -v \
+            -keystore android/app/anymex.jks \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -alias anymex \
+            -storepass android123 -keypass android123 \
+            -dname "CN=AnymeX,O=Local,C=IN"
+          cat > android/key.properties << EOF
+          storePassword=android123
+          keyPassword=android123
+          keyAlias=anymex
+          storeFile=anymex.jks
+          EOF
+
+      - name: Setup Environment
+        run: |
+          touch .env
+
+      - name: Build Android APK (arm64-v8a)
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          ls -lh build/app/outputs/flutter-apk/
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk AnymeX-CloudStream-Fix-arm64-v8a.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnymeX-CloudStream-Fix-arm64-v8a
+          path: AnymeX-CloudStream-Fix-arm64-v8a.apk
+          retention-days: 7

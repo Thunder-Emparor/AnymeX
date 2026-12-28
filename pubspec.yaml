@@ -123,9 +123,8 @@ dependencies:
     marquee: ^2.3.0
     anymex_extension_runtime_bridge:
         git:
-            url: https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git
-            ref: main    
-        # path: ../AnymeXExtensionRuntimeBridge
+            url: https://github.com/Thunder-Emparor/AnymeXExtensionRuntimeBridge.git
+            ref: fix/cloudstream-popular-latest-filters
     
     jxl_coder: ^0.1.0
     code_assets: ^1.2.1
